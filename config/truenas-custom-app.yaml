@@ -1,0 +1,19 @@
+services:
+  gemini-backend:
+    build:
+      context: /mnt/Biblioteca/apps/gemini-backend
+      dockerfile: Dockerfile
+    image: gemini-financial-backend:latest
+    container_name: gemini_financial_backend
+    restart: unless-stopped
+    env_file:
+      - /mnt/Biblioteca/apps/gemini-backend/.env
+    environment:
+      - NODE_ENV=production
+      - TZ=America/Mexico_City
+      - PORT=8000
+      - DB_PATH=/app/data/gastos.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - /mnt/Biblioteca/apps/gemini-backend/data:/app/data

@@ -1,0 +1,18 @@
+# gemini-backend/docker-compose.yml
+services:
+  gemini-backend:
+    build: .
+    image: gemini-financial-backend:latest
+    container_name: gemini_financial_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - TZ=${TZ:-America/Mexico_City}
+      - PORT=8000
+      - DB_PATH=/app/data/gastos.db
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - ${TRUENAS_DATA_PATH:-./data}:/app/data
