@@ -16,7 +16,7 @@ import { TransactionsModule } from './transactions/transactions.module';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-    // limite global anti-abuso: maximo 60 peticiones por minuto por ip
+    // limite de usuaio: 60 por ip
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
     DatabaseModule,
     GeminiModule,
@@ -27,7 +27,7 @@ import { TransactionsModule } from './transactions/transactions.module';
   ],
   controllers: [],
   providers: [
-    // protege todas las rutas con token de firebase (salvo las marcadas con @Public)
+    // protege las rutas con token de firebase (! @Public)
     {
       provide: APP_GUARD,
       useClass: FirebaseAuthGuard,

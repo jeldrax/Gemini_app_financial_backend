@@ -2,7 +2,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { Public } from '../auth/public.decorator';
 
-// Controlador para la ruta /api/health (diagnóstico de red y estado del contenedor)
+//  ruta /api/health (diagnóstico de red y estado del contenedor)
 @Controller('health')
 export class HealthController {
   @Public() // salta firebase por Public

@@ -26,7 +26,7 @@ export class CreateManualTransactionDto {
   categoria: 'Necesidades' | 'Gustos' | 'Ahorro'; // solo acepta las 3 categorias validas
 
   @IsIn(['Gasto', 'Ingreso'])
-  tipo: 'Gasto' | 'Ingreso'; // define si suma o resta al gasto neto
+  tipo: 'Gasto' | 'Ingreso'; // define si suma o resta al gasto toal
 
   @IsString()
   @MinLength(2)
