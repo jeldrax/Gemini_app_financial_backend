@@ -1,141 +1,157 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Gemini Financial Backend (`gemini-backend`)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST privada para gestión de finanzas personales bajo la regla configurable **50/30/20** (`Necesidades`, `Gustos`, `Ahorro`), construida con **NestJS 12**, **SQLite (modo WAL)**, **Firebase Admin Auth** y **Google Gemini (`@google/genai`)** para extracción estructurada por texto y notas de voz, diseñada para desplegarse en contenedor **Docker** sobre **TrueNAS SCALE** y consumirse de forma privada mediante **Tailscale**.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
+---
 
-1. Clonar repositorio
-2. Crear `.env` basado en el `.env.template`
-3. Cambiar las variables de entorno
-4. Ejecutar `npm install`
-5. Ejecutar `npm run start:dev`
-6. La aplicación corre en `http://localhost:3000`
+## Stack Tecnológico
 
+- **Runtime y Framework:** Node.js 24 + NestJS 12 (TypeScript)
+- **Base de datos:** SQLite embebido (`better-sqlite3`) en modo `WAL` (*Write-Ahead Logging*)
+- **Autenticación:** Verificación de JWT de Firebase (`firebase-admin` v14) mediante guard global (`FirebaseAuthGuard`)
+- **IA Generativa:** `@google/genai` con salida JSON estructurada, temperatura `0.0` y defensas anti-*Prompt Injection*
+- **Seguridad HTTP:** `helmet`, cabeceras `Cache-Control: no-store`, `ValidationPipe` estricto y `@nestjs/throttler`
 
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## Requisitos Previos
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+1. **Node.js 24+** y `npm` (si compilas fuera de Docker en Linux, asegúrate de contar con `python3`, `make` y `g++` para compilar el binario nativo de `better-sqlite3`).
+2. **Clave de API de Gemini** generada en Google AI Studio (`GEMINI_API_KEY`).
+3. **Credenciales Service Account de Firebase** (*Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada*), de donde obtendrás `project_id`, `client_email` y `private_key`.
+4. *(Para despliegue en servidor)* **Docker** + **Docker Compose** (o **TrueNAS SCALE 24.10+**) y **Tailscale** activo en el servidor.
 
-## Project setup
+---
 
-```bash
-$ npm install
+## Variables de Entorno (`.env`)
+
+Crea un archivo `.env` en la raíz de `gemini-backend/` (nunca lo subas a Git; ya está excluido en `.gitignore` y `.dockerignore`):
+
+```env
+# Puerto interno del servidor HTTP
+PORT=8000
+
+# Zona horaria para cortes mensuales en SQLite
+TZ=America/Mexico_City
+
+# Ruta del archivo SQLite (opcional en local; en Docker usa /app/data/gastos.db)
+DB_PATH=./data/gastos.db
+
+# Google Gemini API
+GEMINI_API_KEY="TU_GEMINI_API_KEY"
+# Opcional: forzar un modelo específico (por defecto usa gemini-2.5-flash con respaldo)
+# GEMINI_MODEL="gemini-2.5-flash"
+
+# Firebase Admin SDK (Service Account)
+FIREBASE_PROJECT_ID="tu-proyecto-firebase"
+FIREBASE_CLIENT_EMAIL="firebase-adminsdk-xxxxx@tu-proyecto-firebase.iam.gserviceaccount.com"
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nTU_CLAVE_PRIVADA_AQUI\n-----END PRIVATE KEY-----\n"
 ```
 
-## Compile and run the project
+> **Importante sobre `FIREBASE_PRIVATE_KEY`:** Mantén siempre las **comillas dobles** y los saltos de línea literales `\n` tal como vienen en el JSON descargado de Firebase. Si se rompen o faltan comillas, Firebase Admin fallará al iniciar o devolverá `401 Unauthorized` en todas las rutas.
+
+---
+
+## Instalación y Ejecución Local (Desarrollo)
 
 ```bash
-# development
-$ npm run start
+cd gemini-backend
 
-# watch mode
-$ npm run start:dev
+# 1. Instalar dependencias
+npm install
 
-# production mode
-$ npm run start:prod
+# 2. Verificar compilación TypeScript
+npm run build
+
+# 3. Levantar en modo desarrollo con recarga automática
+npm run start:dev
 ```
 
-## Run tests
+### Comprobación rápida local
+
+En otra terminal:
 
 ```bash
-# unit tests
-$ npm run test
+# 1. Ruta pública de salud -> debe responder 200 OK
+curl -i http://127.0.0.1:8000/api/health
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+# 2. Ruta protegida sin token -> debe responder 401 Unauthorized
+curl -i http://127.0.0.1:8000/api/budget
 ```
 
-## Deployment
+---
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Despliegue en Docker y TrueNAS SCALE
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Opción A: Docker Compose estándar
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+cd gemini-backend
+docker compose up -d --build
+docker compose ps
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Opción B: Servidor TrueNAS SCALE (`config/truenas-custom-app.yaml`)
 
-## Observability
+1. **Crear carpeta persistente en tu pool ZFS** (reemplaza `<tu_pool>` por el nombre real de tu pool):
+   ```bash
+   sudo mkdir -p /mnt/<tu_pool>/apps/gemini-backend/data
+   sudo chown -R <tu_usuario_ssh>: /mnt/<tu_pool>/apps/gemini-backend
+   ```
+2. **Sincronizar el código desde tu PC** preservando `.env` y la carpeta `data/` de SQLite:
+   ```bash
+   rsync -avz --delete \
+     --exclude='node_modules/' \
+     --exclude='dist/' \
+     --exclude='data/' \
+     --exclude='.env' \
+     --exclude='.git/' \
+     ./gemini-backend/ \
+     <tu_usuario_ssh>@<ip_truenas>:/mnt/<tu_pool>/apps/gemini-backend/
+   ```
+3. **Crear `/mnt/<tu_pool>/apps/gemini-backend/.env` en TrueNAS** y restringir sus permisos:
+   ```bash
+   chmod 600 /mnt/<tu_pool>/apps/gemini-backend/.env
+   ```
+4. **Revisar el puerto externo en `config/truenas-custom-app.yaml`:**
+   - Por defecto el contenedor escucha internamente en `PORT=8000`.
+   - Si el puerto `8000` del host TrueNAS ya está ocupado por otro servicio, mapea otro puerto libre en `ports:` (por ejemplo `"8001:8000"`) sin cambiar `PORT=8000` interno ni el `HEALTHCHECK`.
+5. **Levantar el contenedor** (por SSH o desde *Apps → Install via YAML* en TrueNAS):
+   ```bash
+   cd /mnt/<tu_pool>/apps/gemini-backend
+   sudo docker compose -f config/truenas-custom-app.yaml up -d --build
+   sudo docker ps --filter name=gemini_financial_backend
+   ```
+6. **Verificar estado `(healthy)` y acceso vía Tailscale:**
+   ```bash
+   curl -i http://<ip-tailscale-truenas>:8001/api/health
+   ```
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+---
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+## Endpoints Disponibles (Prefijo `/api`)
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+Todas las rutas requieren cabecera `Authorization: Bearer <Firebase_ID_Token>` excepto `GET /api/health`.
 
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+| Método | Ruta | Auth | Límite | Descripción |
+| :--- | :--- | :-: | :-: | :--- |
+| `GET` | `/api/health` | Pública (`@Public`) | 60/min | Estado del contenedor para Docker `HEALTHCHECK` y prueba de latencia desde Flutter. |
+| `GET` | `/api/budget` | Bearer JWT | 60/min | Obtiene presupuesto mensual y porcentajes del usuario (`2400` y `50/30/20` por defecto). |
+| `PUT` | `/api/budget` | Bearer JWT | 60/min | Actualiza `monthly_income`, `needs_percent`, `wants_percent` y `savings_percent` (deben sumar `100`). |
+| `GET` | `/api/dashboard/net-spend` | Bearer JWT | 60/min | Suma gastos y resta ingresos **del mes en curso** agrupados por categoría. |
+| `GET` | `/api/transactions?limite=100` | Bearer JWT | 60/min | Lista los movimientos recientes del usuario autenticado (`1` a `200`). |
+| `POST` | `/api/transactions/manual` | Bearer JWT | 60/min | Registra un ingreso o gasto manual exacto sin pasar por IA. |
+| `DELETE` | `/api/transactions/:id` | Bearer JWT | 60/min | Elimina un movimiento verificando que pertenezca al `user_id` autenticado. |
+| `POST` | `/api/transactions/ingest-text` | Bearer JWT | **20/min** | Extrae monto, concepto, categoría, método y tipo con Gemini desde texto libre. |
+| `POST` | `/api/transactions/ingest-voice` | Bearer JWT | **20/min** | Procesa nota de voz (`multipart/form-data`, campo `audio`, máx. 5 MB) en RAM con Gemini. |
 
-```bash
-$ npx @nestjs/observe link
-```
+---
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+## Qué Debes Tomar en Cuenta al Implementar o Modificar el Backend
 
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+1. **Aislamiento multiusuario estricto:** Ningún DTO recibe `user_id` desde el cliente. El identificador siempre proviene del token verificado por `FirebaseAuthGuard` (`@CurrentUser()`), evitando que un usuario lea, modifique o borre registros ajenos.
+2. **`ValidationPipe` estricto (`whitelist: true`, `forbidNonWhitelisted: true`):** NestJS rechaza con `400 Bad Request` cualquier propiedad JSON que no esté declarada en el DTO correspondiente (por ejemplo, `PUT /api/budget` solo acepta los 4 campos numéricos definidos en `UpdateBudgetDto`, sin `currency_code`).
+3. **Persistencia y cierre limpio de SQLite WAL:** La base de datos crea archivos `.db`, `.db-wal` y `.db-shm` dentro del volumen montado (`/app/data`). `app.enableShutdownHooks()` garantiza que al detener o reiniciar el contenedor (`SIGTERM`), SQLite haga *checkpoint* y cierre conexiones sin corromper datos. Asegúrate de que el dataset en TrueNAS tenga permisos de escritura en `data/`.
+4. **Cero almacenamiento de audio en disco:** `POST /api/transactions/ingest-voice` usa `memoryStorage()` de Multer con límite de `5 MB` y lista blanca de MIME types (`audio/m4a`, `audio/mp4`, `audio/aac`, `audio/mpeg`, `audio/wav`, `audio/ogg`, `audio/webm`). El buffer vive únicamente en RAM mientras responde Gemini.
+5. **Regla contable anti-duplicidad (`IGNORAR`) y anti-*Prompt Injection*:** Los pagos de tarjeta de crédito o traspasos entre cuentas propias se clasifican como `categoria: "IGNORAR"` y se devuelven al cliente con `id: null` sin insertarse en SQLite, evitando duplicar gastos ya registrados. Entradas maliciosas o ambiguas devuelven `422 Unprocessable Entity`.
+6. **Zona horaria (`TZ`):** El corte mensual de `/api/dashboard/net-spend` usa `localtime` en SQLite. Mantén `TZ` configurada en `.env` y en el YAML de Docker (ej. `America/Mexico_City`) para que el cambio de mes coincida con tu hora local.
