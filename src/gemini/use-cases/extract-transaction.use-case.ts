@@ -146,9 +146,8 @@ function validateAndNormalize(raw: Record<string, unknown>): ExtractedTransactio
 function getCandidateModels(preferredModel?: string): string[] {
   const list = [
     preferredModel?.trim(),
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.0-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
   ].filter((m): m is string => Boolean(m));
   return [...new Set(list)];
 }
@@ -224,7 +223,7 @@ async function runWithFallback(
           responseSchema: TRANSACTION_SCHEMA, // Aplica el esquema estricto
           temperature: 0, // Sin creatividad, respuesta determinista
           candidateCount: 1,
-          maxOutputTokens: 256,
+          maxOutputTokens: 1024, // Margen suficiente para thinking tokens + JSON en audio
         },
       });
 
